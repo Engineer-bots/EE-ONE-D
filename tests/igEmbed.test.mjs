@@ -51,6 +51,23 @@ test("login or rate-limit responses are transient, not private/deleted", async (
   );
 });
 
+test("geoblock/gating responses are classified as geoblocked, not transient", async () => {
+  globalThis.fetch = async () => Response.json(
+    {
+      message: "geoblock_required",
+      gating_type: "unappealable",
+      title: "This content isn't available to everyone",
+      status: "fail",
+    },
+    { status: 400 },
+  );
+
+  await assert.rejects(
+    fetchPreview("GEOBLOCK001", "https://www.instagram.com/reel/GEOBLOCK001/", logger),
+    (error) => error instanceof IgUnavailableError && error.reason === "geoblocked",
+  );
+});
+
 test("a 404 oEmbed response is classified as unavailable media", async () => {
   globalThis.fetch = async () => new Response("No Media Match", { status: 404 });
 
