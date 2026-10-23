@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22.23.4-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache openssl
@@ -11,7 +11,7 @@ COPY src ./src
 
 RUN npm run prisma:generate && npm run build
 
-FROM node:20-alpine AS runner
+FROM node:22.23.4-alpine AS runner
 ARG VERSION=latest
 LABEL org.opencontainers.image.version="${VERSION}"
 ENV NODE_ENV=production

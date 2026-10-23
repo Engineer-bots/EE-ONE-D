@@ -184,7 +184,7 @@ npm run dev
 
 | 카테고리 | 기술 |
 |---------|-----|
-| Runtime | Node.js 20+, TypeScript 5.4 |
+| Runtime | Node.js 22.23.4+, TypeScript 5.4 |
 | Discord | discord.js v14 |
 | Database | PostgreSQL 15 + Prisma ORM |
 | Infra | Docker / docker-compose |

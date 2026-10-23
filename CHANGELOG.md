@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.6.7] - 2026-10-23
+
+### Changed
+- 실행 런타임을 Node.js 20 → 22.23.4로 전환 (`Dockerfile` 빌드·실행 이미지 `node:22.23.4-alpine`, CI·릴리즈 워크플로우, `engines` `>=22.23.4`)
+  - Node.js 2026-10 보안 릴리스(CVE-2026-111497 Brotli RCE, CVE-2026-106069 TLS 호스트명 검증 우회, CVE-2026-105482 DNS NUL 처리 등) 대응
+  - Node 20은 지원 종료(EOL)되어 보안 패치가 나오지 않음. 봇 기능 및 DB 스키마 변경 없음
+- `undici` 보안 패치 반영 (`6.28.0` → `6.29.1`, cheerio 의존 `7.29.0` → `7.30.1`) — GitHub Advisory의 high 등급 취약점(TLS 인증서 검증 우회 GHSA-w293-vg96-wgc3, 압축 응답 무제한 해제 DoS GHSA-3xpg-4rpp-hhhm 등) 대응. lockfile만 갱신, 기능 변경 없음
+
 ## [26.6.6] - 2026-08-31
 
 ### Fixed
