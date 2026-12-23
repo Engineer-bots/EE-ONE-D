@@ -1,6 +1,6 @@
 {
   "name": "ee-one-d",
-  "version": "26.7.0",
+  "version": "26.7.1",
   "description": "EE-ONE-D Discord 통합 관리 봇",
   "type": "module",
   "engines": {

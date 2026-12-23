@@ -14,6 +14,9 @@ type DcPreview = {
   metaImageUrl?: string;
 };
 
+class DcBlockedError extends Error {}
+const BLOCKED_RETRY_DELAY_MS = 3_000;
+
 const cache = new TTLCache<DcPreview>(60_000);
 // 데스크톱: https://gall.dcinside.com/board/view/?id=dcbest&no=412451
 // 모바일: https://m.dcinside.com/board/dcbest/412451, https://m.dcinside.com/mini/vtubersnipe/5199795
@@ -114,6 +117,7 @@ function extractImageUrls($: CheerioAPI, baseUrl: string) {
 
 async function scrapePage(url: string): Promise<DcPreview> {
   const res = await fetch(url, { headers: { "User-Agent": DC_USER_AGENT } });
+  if (res.status === 403) throw new DcBlockedError("Failed to fetch page: 403");
   if (!res.ok) throw new Error(`Failed to fetch page: ${res.status}`);
   const html = await res.text();
   const $ = load(html);
@@ -167,7 +171,13 @@ async function fetchPreview(url: string, logger: AppContext["logger"]) {
   const cached = cache.get(url);
   if (cached) return cached;
 
-  const preview = await scrapePage(url);
+  // 디시 측 차단(403)은 간헐적이라 한 번만 재시도 (반복 요청은 차단을 악화시킬 수 있음)
+  const preview = await scrapePage(url).catch(async (error) => {
+    if (!(error instanceof DcBlockedError)) throw error;
+    logger.debug({ url }, "dcinside returned 403; retrying once");
+    await new Promise((resolve) => setTimeout(resolve, BLOCKED_RETRY_DELAY_MS));
+    return scrapePage(url);
+  });
 
   // 제목/갤러리가 기본값이면 갤러리 타입(일반↔마이너)을 바꿔 재시도
   if (isGenericPreview(preview)) {
@@ -303,8 +313,10 @@ function buildEmbed(message: Message, url: string, preview: DcPreview, attachmen
     embed.setDescription(preview.summary.slice(0, 300));
   }
 
-  if (preview.imageUrl) {
-    embed.setImage(attachmentName ? `attachment://${attachmentName}` : preview.imageUrl);
+  if (attachmentName) {
+    embed.setImage(`attachment://${attachmentName}`);
+  } else if (preview.imageUrl) {
+    embed.setImage(preview.imageUrl);
   }
 
   return embed;
@@ -363,8 +375,18 @@ const dcEmbedModule: BotModule = {
           logger.warn({ err: deleteError, channelId: message.channelId, authorId: message.author.id }, "Failed to delete original DC message");
         }
       } catch (error) {
-        // 미리보기 실패 시 원본 메시지 유지, 아무 동작 하지 않음
+        // 미리보기 실패 시 원본 메시지 유지, 디시 측 차단(403)일 때만 안내
         logger.warn({ err: error }, "Failed to fetch dcinside preview");
+        if (error instanceof DcBlockedError) {
+          try {
+            await message.reply({
+              content: "디시인사이드에서 일시적으로 차단되어 미리보기를 만들지 못했습니다. 잠시 후 다시 올려 주세요.",
+              allowedMentions: { parse: [], repliedUser: false },
+            });
+          } catch (replyError) {
+            logger.warn({ err: replyError }, "Failed to send dcinside blocked notice");
+          }
+        }
       }
     }));
   },
