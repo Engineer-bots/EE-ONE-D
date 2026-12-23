@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.7.2] - 2026-12-23
+
+### Changed
+- HTML 파싱 의존성 보안 패치 — GitHub Advisory의 high 등급 취약점 대응. 비정상적인 HTML의 해석이 일부 달라질 수 있으나 임베드 기능은 동일
+  - `domutils` `3.2.2` → `4.1.2` (깊게 중첩된 문서로 인한 CPU 과다 사용·스택 초과 GHSA-42h4-gpjh-8xhf 등 6건)
+  - `parse5` 제거 (서비스 거부 GHSA-wp8c-jm64-5g84)
+  - 최신 `cheerio`(1.2.0)가 패치된 버전과 호환되지 않아, 디시인사이드·알리익스프레스 임베드에서 `htmlparser2`와 `css-select`를 직접 사용하도록 교체
+
 ## [26.7.1] - 2026-12-23
 
 ### Fixed

@@ -76,3 +76,19 @@ test("a post without body images shows the meta thumbnail inside the embed", asy
   assert.equal(sent[0].files.length, 1);
   assert.deepEqual([replies.length, deleted], [0, 1]);
 });
+
+test("the first real body image is attached from its lazy-load URL", async () => {
+  const downloaded = [];
+  globalThis.fetch = async (url) => {
+    if (!String(url).includes("dcimg")) {
+      return new Response(`<meta property="og:title" content="A &amp; B - 테스트 갤러리">
+        <div class="write_div"><img src="https://nstatic.dcinside.com/loading_a.gif">
+        <p><img src="/loading_b.gif" data-original="https://dcimg1.dcinside.com/viewimage.php?id=a&amp;no=1"></p></div>`);
+    }
+    downloaded.push(String(url));
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { "content-type": "image/jpeg" } });
+  };
+  const { sent } = await post("https://gall.dcinside.com/mgallery/board/view/?id=eft&no=4");
+  assert.equal(sent[0].embeds[0].toJSON().title, "A & B");
+  assert.deepEqual(downloaded, ["https://dcimg1.dcinside.com/viewimage.php?id=a&no=1"]);
+});

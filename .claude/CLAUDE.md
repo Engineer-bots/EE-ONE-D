@@ -12,7 +12,7 @@
 | Infra | Docker / docker-compose |
 | Logging | pino |
 | Validation | zod |
-| Scraping | cheerio (디시인사이드 미리보기용) |
+| Scraping | htmlparser2 + css-select (디시인사이드·알리익스프레스 미리보기용) |
 
 ## 주요 기능
 
