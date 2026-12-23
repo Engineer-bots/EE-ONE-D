@@ -1,7 +1,7 @@
 import { AttachmentBuilder, EmbedBuilder, Message } from "discord.js";
-import { load, type CheerioAPI } from "cheerio";
 import { TTLCache } from "../../shared/cache.js";
 import { safeEventHandler } from "../../shared/events.js";
+import { parseHtml, type HtmlPage } from "../../shared/html.js";
 import { BotModule, AppContext } from "../../types.js";
 
 type DcPreview = {
@@ -92,25 +92,25 @@ function uniqueDefined(values: Array<string | undefined>) {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
 }
 
-function extractImageUrls($: CheerioAPI, baseUrl: string) {
+function extractImageUrls(page: HtmlPage, baseUrl: string) {
   // 갤러리 대문/기본 썸네일이 섞일 수 있는 og:image 대신,
   // 실제 게시글 본문 영역에 포함된 이미지와 원본 첨부파일 링크만 후보로 사용한다.
   // dcimg*.dcinside.co.kr/viewimage.php는 Referer 없이 403을 반환하는 케이스가 있어
   // 이후 다운로드 단계에서 게시글 URL을 Referer로 넣어 재첨부한다.
-  const contentImages = $(CONTENT_IMAGE_SELECTOR)
-    .toArray()
+  const contentImages = page
+    .all(CONTENT_IMAGE_SELECTOR)
     .map((element) =>
       normalizeImageUrl(
-        $(element).attr("data-original") ||
-          $(element).attr("data-src") ||
-          $(element).attr("src"),
+        element.attribs["data-original"] ||
+          element.attribs["data-src"] ||
+          element.attribs.src,
         baseUrl
       )
     );
 
-  const attachmentImages = $("a[href*='image.dcinside.com/download.php']")
-    .toArray()
-    .map((element) => normalizeImageUrl($(element).attr("href"), baseUrl));
+  const attachmentImages = page
+    .all("a[href*='image.dcinside.com/download.php']")
+    .map((element) => normalizeImageUrl(element.attribs.href, baseUrl));
 
   return uniqueDefined([...contentImages, ...attachmentImages]);
 }
@@ -120,34 +120,34 @@ async function scrapePage(url: string): Promise<DcPreview> {
   if (res.status === 403) throw new DcBlockedError("Failed to fetch page: 403");
   if (!res.ok) throw new Error(`Failed to fetch page: ${res.status}`);
   const html = await res.text();
-  const $ = load(html);
+  const page = parseHtml(html);
 
   // og:title은 "글제목 - 갤러리명" 형식이므로 분리
-  const rawTitle = $("meta[property='og:title']").attr("content") || $("title").text() || "";
+  const rawTitle = page.attr("meta[property='og:title']", "content") || page.text("title") || "";
   const titleParts = rawTitle.split(" - ");
   const title = titleParts.length > 1 ? titleParts.slice(0, -1).join(" - ").trim() : rawTitle.trim();
 
   // 갤러리명 추출: og:title 마지막 부분 또는 메타데이터에서
   const galleryFromTitle = titleParts.length > 1 ? titleParts[titleParts.length - 1].trim() : null;
   const gallery = galleryFromTitle ||
-    $("meta[name='subject']").attr("content")?.trim() ||
-    $(".gallname").text()?.trim() ||
-    $("meta[property='og:site_name']").attr("content")?.trim() ||
+    page.attr("meta[name='subject']", "content")?.trim() ||
+    page.text(".gallname").trim() ||
+    page.attr("meta[property='og:site_name']", "content")?.trim() ||
     "디시인사이드";
 
   const summary =
-    $("meta[property='og:description']").attr("content") ||
-    $("meta[name='description']").attr("content") ||
+    page.attr("meta[property='og:description']", "content") ||
+    page.attr("meta[name='description']", "content") ||
     undefined;
 
-  const imageUrls = extractImageUrls($, url);
+  const imageUrls = extractImageUrls(page, url);
   const imageUrl = imageUrls[0];
 
   // og:image / twitter:image → dcimg 호스트 검증 후 메타 이미지로 보관
   // 영상 게시글(본문 이미지 없음)의 썸네일, 대용량 GIF의 정적 프리뷰 폴백으로 사용
   const metaImageUrl =
-    normalizeImageUrl($("meta[property='og:image']").attr("content"), url) ??
-    normalizeImageUrl($("meta[name='twitter:image']").attr("content"), url);
+    normalizeImageUrl(page.attr("meta[property='og:image']", "content"), url) ??
+    normalizeImageUrl(page.attr("meta[name='twitter:image']", "content"), url);
 
   return { title: title || "디시인사이드 게시글", gallery, summary, imageUrl, imageUrls, metaImageUrl };
 }

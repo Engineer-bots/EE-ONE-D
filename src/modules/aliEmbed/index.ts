@@ -1,7 +1,7 @@
-import { load } from "cheerio";
 import { EmbedBuilder, Message } from "discord.js";
 import { TTLCache } from "../../shared/cache.js";
 import { safeEventHandler } from "../../shared/events.js";
+import { parseHtml } from "../../shared/html.js";
 import { BotModule, AppContext } from "../../types.js";
 
 type AliPreview = {
@@ -53,16 +53,16 @@ export async function fetchPreview(url: string): Promise<AliPreview> {
   if (cached) return cached;
 
   const productUrl = `https://ko.aliexpress.com/item/${productId}.html`;
-  const $ = load(await (await fetchPage(productUrl)).text());
+  const page = parseHtml(await (await fetchPage(productUrl)).text());
 
   // og:title 끝에 붙는 " - AliExpress 200000345" 꼬리표 제거
-  const name = $("meta[property='og:title']").attr("content")?.replace(/\s*- AliExpress\s*\d*\s*$/i, "").trim();
+  const name = page.attr("meta[property='og:title']", "content")?.replace(/\s*- AliExpress\s*\d*\s*$/i, "").trim();
   // 없는 상품도 200으로 응답하지만 og:title이 비어 있다.
   if (!name) throw new Error("AliExpress page has no product data");
 
   const preview: AliPreview = {
     name,
-    imageUrl: $("meta[property='og:image']").attr("content") || undefined,
+    imageUrl: page.attr("meta[property='og:image']", "content") || undefined,
     productUrl,
   };
   previewCache.set(productId, preview);
