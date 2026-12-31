@@ -14,7 +14,17 @@ type DcPreview = {
   metaImageUrl?: string;
 };
 
-class DcBlockedError extends Error {}
+class DcBlockedError extends Error {
+  // 필드는 pino err 직렬화로 로그에 함께 남는다
+  constructor(readonly server: string | null, readonly cfMitigated: string | null) {
+    super("Failed to fetch page: 403");
+  }
+
+  // Cloudflare JS 검사 — HTML만 요청하는 봇은 재시도해도 통과할 수 없음
+  get isChallenge() {
+    return this.cfMitigated === "challenge";
+  }
+}
 const BLOCKED_RETRY_DELAY_MS = 3_000;
 
 const cache = new TTLCache<DcPreview>(60_000);
@@ -117,7 +127,9 @@ function extractImageUrls(page: HtmlPage, baseUrl: string) {
 
 async function scrapePage(url: string): Promise<DcPreview> {
   const res = await fetch(url, { headers: { "User-Agent": DC_USER_AGENT } });
-  if (res.status === 403) throw new DcBlockedError("Failed to fetch page: 403");
+  if (res.status === 403) {
+    throw new DcBlockedError(res.headers.get("server"), res.headers.get("cf-mitigated"));
+  }
   if (!res.ok) throw new Error(`Failed to fetch page: ${res.status}`);
   const html = await res.text();
   const page = parseHtml(html);
@@ -173,7 +185,7 @@ async function fetchPreview(url: string, logger: AppContext["logger"]) {
 
   // 디시 측 차단(403)은 간헐적이라 한 번만 재시도 (반복 요청은 차단을 악화시킬 수 있음)
   const preview = await scrapePage(url).catch(async (error) => {
-    if (!(error instanceof DcBlockedError)) throw error;
+    if (!(error instanceof DcBlockedError) || error.isChallenge) throw error;
     logger.debug({ url }, "dcinside returned 403; retrying once");
     await new Promise((resolve) => setTimeout(resolve, BLOCKED_RETRY_DELAY_MS));
     return scrapePage(url);
@@ -376,11 +388,13 @@ const dcEmbedModule: BotModule = {
         }
       } catch (error) {
         // 미리보기 실패 시 원본 메시지 유지, 디시 측 차단(403)일 때만 안내
-        logger.warn({ err: error }, "Failed to fetch dcinside preview");
+        logger.warn({ err: error, url: fetchUrl }, "Failed to fetch dcinside preview");
         if (error instanceof DcBlockedError) {
           try {
             await message.reply({
-              content: "디시인사이드에서 일시적으로 차단되어 미리보기를 만들지 못했습니다. 잠시 후 다시 올려 주세요.",
+              content: error.isChallenge
+                ? "디시인사이드의 봇 차단으로 미리보기를 만들 수 없습니다."
+                : "디시인사이드에서 일시적으로 차단되어 미리보기를 만들지 못했습니다. 잠시 후 다시 올려 주세요.",
               allowedMentions: { parse: [], repliedUser: false },
             });
           } catch (replyError) {

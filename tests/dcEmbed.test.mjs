@@ -10,13 +10,13 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-async function post(content) {
+async function post(content, warnings = []) {
   mock.timers.enable({ apis: ["setTimeout"] });
   const client = new EventEmitter();
   const sent = [];
   const replies = [];
   let deleted = 0;
-  dcEmbedModule.register({ client, logger: { debug() {}, warn() {}, error() {} } });
+  dcEmbedModule.register({ client, logger: { debug() {}, warn: (fields) => warnings.push(fields), error() {} } });
   client.emit("messageCreate", {
     guild: {},
     author: { bot: false, username: "tester", displayAvatarURL: () => "https://cdn.example.com/u.png" },
@@ -55,6 +55,20 @@ test("a repeated 403 keeps the original message and explains the failure", async
   assert.equal(deleted, 0);
   assert.equal(replies.length, 1);
   assert.match(replies[0].content, /일시적으로 차단/);
+});
+
+test("a Cloudflare challenge is not retried and is logged with its cause", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response("Just a moment...", { status: 403, headers: { server: "cloudflare", "cf-mitigated": "challenge" } });
+  };
+  const warnings = [];
+  const { sent, replies, deleted } = await post("https://m.dcinside.com/board/eft/2965545", warnings);
+  assert.deepEqual([calls, sent.length, replies.length, deleted], [1, 0, 1, 0]);
+  assert.match(replies[0].content, /봇 차단/);
+  assert.equal(warnings[0].url, "https://gall.dcinside.com/board/view/?id=eft&no=2965545");
+  assert.deepEqual([warnings[0].err.server, warnings[0].err.cfMitigated], ["cloudflare", "challenge"]);
 });
 
 test("other fetch failures stay silent", async () => {
