@@ -6,7 +6,7 @@ import { BotModule, AppContext, SlashCommand } from "./types.js";
 import configModule from "./modules/config/index.js";
 import rolePanelsModule from "./modules/rolePanels/index.js";
 import emojiExpandModule from "./modules/emojiExpand/index.js";
-import dcEmbedModule from "./modules/dcEmbed/index.js";
+// import dcEmbedModule from "./modules/dcEmbed/index.js";
 import igEmbedModule from "./modules/igEmbed/index.js";
 import aliEmbedModule from "./modules/aliEmbed/index.js";
 import auditModule from "./modules/audit/index.js";
@@ -39,7 +39,8 @@ const modules: BotModule[] = [
   configModule,
   rolePanelsModule,
   emojiExpandModule,
-  dcEmbedModule,
+  // 디시인사이드의 Cloudflare 봇 검사로 갤러리 페이지가 403 차단되어 비활성화. 다시 켜려면 import와 이 줄의 주석 해제
+  // dcEmbedModule,
   igEmbedModule,
   aliEmbedModule,
   auditModule,

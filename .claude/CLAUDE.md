@@ -41,7 +41,8 @@
 ### 4. 커스텀 이모지 확대 (`src/modules/emojiExpand/`)
 - 커스텀 이모지 단독 메시지 자동 확대
 
-### 5. 디시인사이드 미리보기 (`src/modules/dcEmbed/`)
+### 5. 디시인사이드 미리보기 (`src/modules/dcEmbed/`) — 비활성화
+- 디시 측 Cloudflare 봇 검사(403)로 `src/index.ts`에서 등록 해제 (코드·테스트는 유지)
 - DC 링크 단독 메시지 -> 임베드 미리보기
 - 데스크톱/모바일 URL 모두 지원
   - 데스크톱: `https://gall.dcinside.com/board/view/?id=...&no=...`
